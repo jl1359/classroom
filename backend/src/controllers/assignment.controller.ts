@@ -11,7 +11,7 @@ export const createAssignment = async (req: AuthRequest, res: Response): Promise
 
     const cls = await prisma.class.findUnique({ 
       where: { id: classId },
-      include: { students: { select: { email: true } } }
+      include: { enrollments: { include: { user: { select: { email: true } } } } }
     });
     if (!cls || cls.teacherId !== req.user!.id) {
       res.status(403).json({ error: 'Forbidden' });
@@ -39,8 +39,8 @@ export const createAssignment = async (req: AuthRequest, res: Response): Promise
     io.to(`class:${classId}`).emit('new_assignment', { assignment });
     
     // Enviar correos a todos los estudiantes de forma asíncrona
-    if (cls.students.length > 0) {
-      const studentEmails = cls.students.map(s => s.email);
+    if (cls.enrollments.length > 0) {
+      const studentEmails = cls.enrollments.map(e => e.user.email);
       const url = `${process.env.FRONTEND_URL}/classes/${classId}/assignments/${assignment.id}`;
       sendNewAssignmentEmail(studentEmails, assignment.title, cls.name, url).catch(console.error);
     }
