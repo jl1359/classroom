@@ -1,0 +1,206 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TEACHER
+  STUDENT
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  GRADED
+  RETURNED
+}
+
+enum AssignmentType {
+  ASSIGNMENT
+  QUIZ
+  QUESTION
+  MATERIAL
+}
+
+enum NotificationType {
+  new_post
+  new_assignment
+  submission_graded
+  new_comment
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  password     String?  // null for OAuth users
+  avatar       String?
+  role         Role     @default(STUDENT)
+  googleId     String?  @unique
+  refreshToken String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  taughtClasses  Class[]        @relation("TeacherClasses")
+  enrollments    Enrollment[]
+  posts          Post[]
+  comments       Comment[]
+  assignments    Assignment[]
+  submissions    Submission[]
+  notifications  Notification[]
+
+  @@map("users")
+}
+
+model Class {
+  id          String   @id @default(uuid())
+  name        String
+  section     String?
+  subject     String?
+  description String?
+  code        String   @unique
+  coverColor  String   @default("#1a73e8")
+  archived    Boolean  @default(false)
+  teacherId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  teacher     User         @relation("TeacherClasses", fields: [teacherId], references: [id])
+  enrollments Enrollment[]
+  posts       Post[]
+  assignments Assignment[]
+
+  @@map("classes")
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  userId    String
+  classId   String
+  createdAt DateTime @default(now())
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, classId])
+  @@map("enrollments")
+}
+
+model Post {
+  id        String   @id @default(uuid())
+  content   String
+  classId   String
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  author      User         @relation(fields: [authorId], references: [id])
+  comments    Comment[]
+  attachments Attachment[]
+
+  @@map("posts")
+}
+
+model Assignment {
+  id           String         @id @default(uuid())
+  title        String
+  instructions String?
+  type         AssignmentType @default(ASSIGNMENT)
+  dueDate      DateTime?
+  points       Int?           @default(100)
+  classId      String
+  createdById  String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  // Relations
+  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdBy   User         @relation(fields: [createdById], references: [id])
+  submissions Submission[]
+  attachments Attachment[]
+
+  @@map("assignments")
+}
+
+model Submission {
+  id           String           @id @default(uuid())
+  assignmentId String
+  studentId    String
+  status       SubmissionStatus @default(PENDING)
+  grade        Float?
+  feedback     String?
+  submittedAt  DateTime?
+  gradedAt     DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  // Relations
+  assignment  Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student     User         @relation(fields: [studentId], references: [id])
+  attachments Attachment[]
+
+  @@unique([assignmentId, studentId])
+  @@map("submissions")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  postId    String?
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  post   Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User  @relation(fields: [authorId], references: [id])
+
+  @@map("comments")
+}
+
+model Attachment {
+  id           String      @id @default(uuid())
+  name         String
+  url          String
+  type         String      // mime type
+  size         Int?        // bytes
+  postId       String?
+  assignmentId String?
+  submissionId String?
+  createdAt    DateTime    @default(now())
+
+  // Relations
+  post       Post?       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  assignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@map("attachments")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  read      Boolean          @default(false)
+  link      String?
+  type      NotificationType
+  createdAt DateTime         @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
