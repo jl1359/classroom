@@ -18,6 +18,9 @@ import notificationRoutes from './routes/notification.routes';
 
 const app = express();
 
+// Confía en el proxy de Railway para que el limitador de peticiones funcione
+app.set("trust proxy", 1);
+
 // Security middleware
 app.use(helmet());
 app.use(cors({
